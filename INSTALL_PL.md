@@ -1,5 +1,7 @@
 # Instrukcja instalacji — fpvOS · BlakMod Edition (BetaFPV VR04 HD)
 
+> **Informacja o zgodności:** Obecny pakiet firmware v1.0.0-beta1 zawiera `rootfs.squashfs`, natomiast oficjalny aktualizator fpvOS `2026.11.beta1` oczekuje `rootfs.cpio.gz`. Gogle odrzucają ten pakiet podczas weryfikacji. Nie instaluj go na fpvOS `2026.11.beta1`; pakiet firmware trzeba przebudować dla tego formatu aktualizatora.
+
 > ⚠️ **Tylko dla BetaFPV VR04 HD (wersja zwykła, NIE Pro)!**
 > Aktualizator fpvOS sprawdza gogle i wybiera bank instalacji. Fabryczny system, partycja `factory` oraz bootloadery pozostają zachowane.
 

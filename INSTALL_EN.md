@@ -1,5 +1,7 @@
 # Installation Guide — fpvOS · BlakMod Edition (BetaFPV VR04 HD)
 
+> **Compatibility notice:** The current v1.0.0-beta1 firmware package uses `rootfs.squashfs`, while the official fpvOS `2026.11.beta1` updater expects `rootfs.cpio.gz`. The goggles reject this package during verification. Do not install it on fpvOS `2026.11.beta1`; the firmware package must be rebuilt for that updater format.
+
 > ⚠️ **For BetaFPV VR04 HD (non-Pro) ONLY!**
 > The fpvOS updater checks the goggles and selects the install bank. The stock firmware bank, `factory` partition, and stock bootloaders are preserved.
 

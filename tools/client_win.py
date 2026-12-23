@@ -89,6 +89,8 @@ class WinClient:
         status = struct.unpack_from('<i', body, offset)[0]
         detail = body[offset+4:].split(b'\0')[0].decode(errors='replace')
         if status:
+            if detail == 'invalid/incompatible package or I/O failure':
+                detail += ' (fpvOS rejected the package before NAND installation; check package format compatibility)'
             raise ValueError(f'receiver rejected 0x{command:02x}: {detail}')
         return body
 
@@ -213,6 +215,10 @@ def main():
             ser, cli, info = reconnect(board, clean=True)
             print('Reconnected in clean RAM mode!', flush=True)
         installing = (args.command == 'install')
+        if installing:
+            print('Pre-verifying firmware package on the goggles before NAND writes...', flush=True)
+            cli.transfer(args.package, install=False)
+            print('Package pre-verification passed.', flush=True)
         res = cli.transfer(args.package, install=installing)
         if installing and not args.no_reboot:
             print('Requesting reboot into new fpvOS BlakMod...', flush=True)

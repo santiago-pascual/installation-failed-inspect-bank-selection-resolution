@@ -258,6 +258,8 @@ class WinClient:
         status = struct.unpack_from("<i", body, offset)[0]
         detail = body[offset + 4 :].split(b"\0")[0].decode(errors="replace")
         if status:
+            if detail == "invalid/incompatible package or I/O failure":
+                detail += " (fpvOS rejected the package before NAND installation; check package format compatibility)"
             raise ValueError(f"receiver rejected 0x{command:02x}: {detail}")
         return body
 
@@ -321,7 +323,8 @@ class WinClient:
             msg = f"State {state} ({progress}%): {detail}"
             if msg != last_msg:
                 log_cb(msg)
-                prog_cb(70 + int(min(progress, 100) * 0.2), f"Installing firmware: {detail} ({progress}%)")
+                action = "Installing firmware" if install else "Verifying firmware"
+                prog_cb(70 + int(min(progress, 100) * 0.2), f"{action}: {detail} ({progress}%)")
                 last_msg = msg
             if state < 0:
                 raise RuntimeError(f"update failed ({state}): {detail}")
@@ -711,6 +714,9 @@ class BlakModInstallerApp:
                 ser, cli, info = reconnect(P1_GND_BOARD, clean=True)
                 log("Reconnected in clean RAM mode!")
 
+            log("Pre-verifying firmware package before NAND writes...")
+            cli.transfer(payload, log_cb=log, prog_cb=prog, install=False)
+            log("Package pre-verification passed.")
             res = cli.transfer(payload, log_cb=log, prog_cb=prog, install=True)
             prog(92, "Rebooting into new fpvOS · BlakMod & verifying boot...")
             log("Requesting reboot into new fpvOS BlakMod...")
@@ -742,6 +748,17 @@ class BlakModInstallerApp:
                         "If fpvOS boots, connect over USB and run: "
                         "ssh root@192.168.3.1 fpvos-diag\n"
                         "Save the full output and share it with the maintainer."
+                    )
+            elif "invalid/incompatible package or I/O failure" in message:
+                if self.lang == "PL":
+                    message += (
+                        "\n\nGogle odrzuciły pakiet podczas weryfikacji, przed zapisem NAND. "
+                        "Sprawdź zgodność formatu firmware z wersją fpvOS uruchomioną na goglach."
+                    )
+                else:
+                    message += (
+                        "\n\nThe goggles rejected the firmware package during verification, before NAND writes. "
+                        "Check that its package format matches the fpvOS version running on the goggles."
                     )
             self.q.put(("err", message))
         finally:

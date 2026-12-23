@@ -30,7 +30,7 @@
 | **Hardware Analog DVR (Wave5 VPU)** | Hardware H.264 `640×480 @ 50 fps` (`6 Mbit/s`) encoding via `/dev/video1` + hardware decoding/playback via `/dev/video0` directly inside the goggles (stored cleanly in `/mnt/sd/fpvos/analog-dvr/`, isolated from HD HEVC recordings). |
 | **PC → VR04 HD Screen Stream (1080p60)** | Stream your Windows desktop, simulators, or movies directly to the goggles over USB-C at **1920×1080 @ 60 fps HEVC** via hardware Wave5 decoder (`TCP :8089`, zero idle overhead). |
 | **USB Screen Recorder (`TCP :8088`)** | Continuous 1080p MP4 screen capture tool over USB (`tools/vr04_screen_rec.py`). |
-| **Safe Dual-Bank Install** | Flashes **only to Bank 2**. Stock BetaFPV firmware (`Bank 1`), `factory`, and stock bootloaders are **never touched**. |
+| **Safe Dual-Bank Install** | The fpvOS updater checks the goggles and selects the install bank. The stock firmware bank, `factory`, and stock bootloaders are preserved. |
 
 ---
 
@@ -50,7 +50,7 @@ Full step-by-step guides with screenshots/commands & rollback instructions:
 ### Easiest Way — Standalone Windows GUI Installer (No Python Needed!)
 1. Download **`BlakMod_VR04_Installer.exe`** from **[Releases](https://github.com/BlakMod/VR04-HD-BlakMod/releases/latest)** *(includes the verified `.fwu` firmware + microSD Analog config built right in)*.
 2. Double-click **`BlakMod_VR04_Installer.exe`** (switch **EN / PL** in the top-right corner).
-3. Power ON your VR04 HD goggles (running `fpvOS`), plug in USB-C, and click **`INSTALL fpvOS · BLAKMOD (Bank 2)`** (~50 seconds, auto-verifies SHA256 & boot).
+3. Power ON your VR04 HD goggles (running `fpvOS`), plug in USB-C, and click **`INSTALL fpvOS · BLAKMOD`** (~50 seconds, auto-verifies SHA256 & boot).
 4. *(Recommended for Analog)* Click **`Prepare microSD Card (Analog Config)`** in the same app and pick your microSD card drive to copy the 0-drop PAL 50 fps config automatically.
 
 ### CLI / Manual Install (Windows / Linux / macOS)
@@ -67,7 +67,7 @@ Full step-by-step guides with screenshots/commands & rollback instructions:
    ```
 4. Wait for `"installed": true` and `"boot_verified": true` (~50 seconds). Goggles reboot automatically into **fpvOS · BlakMod**!
 
-> **Starting from stock BetaFPV firmware?** First install base `fpvOS` into Bank 2 using the official **[fpvOS Recovery](https://github.com/gehee/fpvOS/releases)** tool (keeping stock BetaFPV intact in Bank 1), then flash `fpvos-vr04-hd-2026.11.beta1-blakmod.fwu` above. See [INSTALL_EN.md](INSTALL_EN.md) / [INSTALL_PL.md](INSTALL_PL.md) for details.
+> **Starting from stock BetaFPV firmware?** First install base `fpvOS` using the official **[fpvOS Recovery](https://github.com/gehee/fpvOS/releases)** tool. The updater checks the goggles and selects the install bank while preserving the stock system, then you can flash `fpvos-vr04-hd-2026.11.beta1-blakmod.fwu` above. See [INSTALL_EN.md](INSTALL_EN.md) / [INSTALL_PL.md](INSTALL_PL.md) for details.
 
 ---
 

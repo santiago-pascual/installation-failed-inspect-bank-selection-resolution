@@ -1,7 +1,7 @@
 # Installation Guide — fpvOS · BlakMod Edition (BetaFPV VR04 HD)
 
 > ⚠️ **For BetaFPV VR04 HD (non-Pro) ONLY!**
-> This installer flashes exclusively to **Bank 2** — stock BetaFPV firmware in **Bank 1**, the `factory` partition, and stock bootloaders remain **100% untouched**.
+> The fpvOS updater checks the goggles and selects the install bank. The stock firmware bank, `factory` partition, and stock bootloaders are preserved.
 
 📺 **Video Presentation:** https://youtu.be/gDYycnnQeLA  
 💬 **Feedback, Testing & Bug Reports:** [GitHub Issues](https://github.com/BlakMod/VR04-HD-BlakMod/issues) or comments on YouTube!
@@ -18,7 +18,7 @@
 
 ## 2. Starting from Stock BetaFPV Firmware (First-Time Setup)
 If your VR04 HD goggles have never had `fpvOS` installed before:
-1. First install base **`fpvOS`** into Bank 2 using the official **[fpvOS Recovery](https://github.com/gehee/fpvOS/releases)** utility (this preserves stock BetaFPV safely in Bank 1).
+1. First install base **`fpvOS`** using the official **[fpvOS Recovery](https://github.com/gehee/fpvOS/releases)** utility. The updater checks the goggles and selects the install bank while preserving the stock system.
 2. Once `fpvOS` boots normally, continue to **Step 3** below to install **fpvOS · BlakMod Edition**.
 
 ---
@@ -44,7 +44,7 @@ If your VR04 HD goggles have never had `fpvOS` installed before:
      pip install pyserial
      python client_win.py --board p1-gnd install fpvos-vr04-hd-2026.11.beta1-blakmod.fwu
      ```
-6. **Do not unplug during flashing (~50 seconds).** The goggles will reboot into clean RAM mode, verify the checksum, flash Bank 2, and boot into **fpvOS · BlakMod**.
+6. **Do not unplug during flashing (~50 seconds).** The goggles reboot into clean RAM mode, verify the checksum, install to the bank selected by the fpvOS updater, and boot into **fpvOS · BlakMod**.
 7. Once you see:
    ```json
    "installed": true,

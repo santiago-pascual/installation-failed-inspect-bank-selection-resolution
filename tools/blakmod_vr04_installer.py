@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 BlakMod VR04 HD — Standalone Windows 1-Click Firmware Installer (No Python Required)
-Flashes fpvOS · BlakMod Edition safely to Bank 2 of BetaFPV VR04 HD (non-Pro)
+Flashes fpvOS · BlakMod Edition safely to the bank selected by the fpvOS updater
 using the verified fpvOS USB CDC updater protocol, plus 1-click microSD analog config setup.
 """
 import hashlib
@@ -44,7 +44,7 @@ TEXTS = {
     "EN": {
         "title": f"fpvOS · BlakMod Installer ({APP_VERSION}) — BetaFPV VR04 HD",
         "subtitle": "Standalone Dual-Mode Firmware  •  Digital HD + 5.8 GHz Analog + Wave5 HW DVR + 1080p60 PC Stream",
-        "warn": "BetaFPV VR04 HD (non-Pro) ONLY  •  Safe Bank 2 install (Stock Bank 1 stays untouched)",
+        "warn": "BetaFPV VR04 HD (non-Pro) ONLY  •  fpvOS updater selects the install bank; stock is preserved",
         "usb_waiting": "Waiting for VR04 HD goggles over USB-C (power ON in fpvOS HD mode)...",
         "usb_found": "VR04 HD Connected on {port} — Ready to Install!",
         "usb_busy": "Flashing in progress — DO NOT unplug USB-C or turn off goggles!",
@@ -52,16 +52,17 @@ TEXTS = {
         "fw_bundled": "Bundled verified image",
         "fw_custom": "Custom .fwu",
         "btn_browse": "Browse .fwu...",
-        "btn_install": "INSTALL fpvOS · BLAKMOD (Bank 2)",
+        "btn_install": "INSTALL fpvOS · BLAKMOD",
         "btn_sd": "Prepare microSD Card (Analog Config)",
         "btn_stock": "First time from Stock BetaFPV?",
         "btn_github": "GitHub / Issues",
         "btn_yt": "YouTube Demo",
         "step_idle": "Ready. Plug in your VR04 HD goggles (powered ON in fpvOS) via USB-C data cable.",
-        "confirm_title": "Confirm Bank 2 Firmware Install",
+        "confirm_title": "Confirm Firmware Install",
         "confirm_msg": (
             "Ready to flash fpvOS · BlakMod Edition onto BetaFPV VR04 HD (non-Pro).\n\n"
-            "• Installs to Bank 2 ONLY (Stock BetaFPV Bank 1 is never touched)\n"
+            "• The fpvOS updater checks the board and selects the install bank\n"
+            "• The stock firmware bank and factory partition are preserved\n"
             "• Takes ~50 seconds (goggles reboot to RAM, flash, and auto-verify boot)\n"
             "• Make sure battery is 50%+ and DO NOT unplug USB-C during flashing!\n\n"
             "Firmware: {name}\nSHA256: {sha}...\n\nStart installation now?"
@@ -94,11 +95,11 @@ TEXTS = {
         "stock_body": (
             "Why isn't it a simple SD card update?\n"
             "BetaFPV's stock firmware blocks third-party OS updates from SD card, so the very first "
-            "switch to fpvOS must happen over USB-C into Bank 2.\n"
-            "The big safety advantage: your factory BetaFPV system stays 100% untouched in Bank 1!\n\n"
+            "switch to fpvOS must happen over USB-C using the official recovery tool.\n"
+            "The stock firmware bank and factory partition are preserved.\n\n"
             "Easy 2-Step First-Time Setup:\n"
             "1. Download and run the official 'fpvOS Recovery' tool for Windows (link below) to install "
-            "base fpvOS onto Bank 2 (1-click USB recovery — takes ~1 minute).\n"
+            "base fpvOS using USB recovery (1-click — takes ~1 minute).\n"
             "2. Once the goggles boot into fpvOS, plug in USB-C and click 'INSTALL fpvOS · BLAKMOD' "
             "right here in this installer (~50 seconds, no Python needed!).\n\n"
             "After that, all future BlakMod updates are 1-click right from this app!"
@@ -109,7 +110,7 @@ TEXTS = {
     "PL": {
         "title": f"Instalator fpvOS · BlakMod ({APP_VERSION}) — BetaFPV VR04 HD",
         "subtitle": "Samodzielny firmware Dual-Mode  •  Digital HD + Analog 5.8 GHz + Wave5 HW DVR + PC Stream 1080p60",
-        "warn": "TYLKO BetaFPV VR04 HD (NIE Pro)  •  Bezpieczny zapis na Bank 2 (fabryczny Bank 1 nietknięty)",
+        "warn": "TYLKO BetaFPV VR04 HD (NIE Pro)  •  Bank instalacji wybiera aktualizator fpvOS; system fabryczny jest zachowany",
         "usb_waiting": "Czekam na gogle VR04 HD po kablu USB-C (włączone w trybie fpvOS HD)...",
         "usb_found": "Wykryto VR04 HD na porcie {port} — gotowe do instalacji!",
         "usb_busy": "Trwa wgrywanie — NIE odłączaj kabla USB-C i NIE wyłączaj gogli!",
@@ -117,16 +118,17 @@ TEXTS = {
         "fw_bundled": "Wbudowany zweryfikowany obraz",
         "fw_custom": "Własny plik .fwu",
         "btn_browse": "Wybierz .fwu...",
-        "btn_install": "ZAINSTALUJ fpvOS · BLAKMOD (Bank 2)",
+        "btn_install": "ZAINSTALUJ fpvOS · BLAKMOD",
         "btn_sd": "Przygotuj kartę microSD (Config Analog)",
         "btn_stock": "Pierwszy raz z fabrycznego BetaFPV?",
         "btn_github": "GitHub / Opinie",
         "btn_yt": "Film YouTube",
         "step_idle": "Gotowe. Podłącz włączone gogle VR04 HD (z fpvOS) kablem USB-C z transmisją danych.",
-        "confirm_title": "Potwierdź instalację na Bank 2",
+        "confirm_title": "Potwierdź instalację firmware",
         "confirm_msg": (
             "Gotowy do wgrania fpvOS · BlakMod Edition na BetaFPV VR04 HD (zwykła wersja, NIE Pro).\n\n"
-            "• Zapisuje TYLKO na Bank 2 (fabryczny system BetaFPV w Bank 1 pozostaje nietknięty)\n"
+            "• Aktualizator fpvOS sprawdza płytę i wybiera bank instalacji\n"
+            "• Fabryczny system i partycja factory pozostają zachowane\n"
             "• Trwa ok. 50 sekund (restart do RAM, zapis NAND i automatyczna weryfikacja startu)\n"
             "• Bateria min. 50% — NIE odłączaj kabla USB-C w trakcie wgrywania!\n\n"
             "Plik: {name}\nSHA256: {sha}...\n\nRozpocząć instalację teraz?"
@@ -159,11 +161,11 @@ TEXTS = {
         "stock_body": (
             "Dlaczego nie wystarczy wrzucić pliku na kartę SD?\n"
             "Fabryczny system BetaFPV blokuje wgrywanie innych systemów z karty SD, więc pierwsza "
-            "instalacja fpvOS musi przejść po USB-C do Bank 2.\n"
-            "Ogromna zaleta: fabryczny system BetaFPV zostaje w 100% nienaruszony w Bank 1!\n\n"
+            "instalacja fpvOS musi przejść przez USB-C za pomocą oficjalnego narzędzia Recovery.\n"
+            "Fabryczny system i partycja factory pozostają zachowane.\n\n"
             "Prosta instalacja w 2 krokach:\n"
             "1. Pobierz i uruchom raz oficjalne narzędzie 'fpvOS Recovery' dla Windows (link poniżej), "
-            "żeby wgrać bazowy fpvOS na Bank 2 (~1 minuta).\n"
+            "żeby wgrać bazowy fpvOS przez USB Recovery (~1 minuta).\n"
             "2. Gdy gogle uruchomią się w fpvOS, podepnij kabel USB-C i kliknij 'ZAINSTALUJ fpvOS · BLAKMOD' "
             "tutaj w instalatorze (~50 sekund, bez Pythona!).\n\n"
             "Każda kolejna aktualizacja BlakMod to już tylko 1 kliknięcie w tej aplikacji!"
@@ -319,7 +321,7 @@ class WinClient:
             msg = f"State {state} ({progress}%): {detail}"
             if msg != last_msg:
                 log_cb(msg)
-                prog_cb(70 + int(min(progress, 100) * 0.2), f"Installing NAND Bank 2: {detail} ({progress}%)")
+                prog_cb(70 + int(min(progress, 100) * 0.2), f"Installing firmware: {detail} ({progress}%)")
                 last_msg = msg
             if state < 0:
                 raise RuntimeError(f"update failed ({state}): {detail}")
@@ -721,7 +723,25 @@ class BlakModInstallerApp:
             log(f"BOOT VERIFIED! Running: {info['sdk']} (SHA256: {res['sha256'][:16]}...)")
             self.q.put(("done", res))
         except Exception as e:
-            self.q.put(("err", str(e)))
+            message = str(e)
+            if "inspect bank selection" in message.lower():
+                if self.lang == "PL":
+                    message += (
+                        "\n\nFirmware nie rozpoznał lub nie wybrał prawidłowego banku NAND. "
+                        "To błąd układu lub stanu pamięci gogli, a nie przesyłania USB. "
+                        "Jeśli fpvOS uruchamia się, połącz gogle przez USB i wykonaj: "
+                        "ssh root@192.168.3.1 fpvos-diag\n"
+                        "Zapisz pełny wynik i przekaż go opiekunowi projektu przed kolejną próbą."
+                    )
+                else:
+                    message += (
+                        "\n\nThe firmware could not identify or select a valid NAND bank. "
+                        "This is a goggles-side layout/state error, not a USB upload error. "
+                        "If fpvOS boots, connect over USB and run: "
+                        "ssh root@192.168.3.1 fpvos-diag\n"
+                        "Save the full output and share it with the maintainer before retrying."
+                    )
+            self.q.put(("err", message))
         finally:
             if ser:
                 try:

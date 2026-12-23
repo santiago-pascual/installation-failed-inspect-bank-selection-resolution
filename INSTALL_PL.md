@@ -1,7 +1,7 @@
 # Instrukcja instalacji — fpvOS · BlakMod Edition (BetaFPV VR04 HD)
 
 > ⚠️ **Tylko dla BetaFPV VR04 HD (wersja zwykła, NIE Pro)!**
-> Instalacja zapisuje system wyłącznie w **Bank 2** — oryginalny system BetaFPV w **Bank 1**, partycja `factory` oraz fabryczne bootloadery pozostają **w 100% nietknięte**.
+> Aktualizator fpvOS sprawdza gogle i wybiera bank instalacji. Fabryczny system, partycja `factory` oraz bootloadery pozostają zachowane.
 
 📺 **Film prezentacyjny:** https://youtu.be/gDYycnnQeLA  
 💬 **Opinie, testy i zgłoszenia błędów:** [GitHub Issues](https://github.com/BlakMod/VR04-HD-BlakMod/issues) lub komentarze pod filmem na YouTube!
@@ -18,7 +18,7 @@
 
 ## 2. Jeśli gogle mają jeszcze fabryczny system BetaFPV (pierwsza instalacja)
 Jeśli nigdy wcześniej nie wgrywałeś `fpvOS` na swoje VR04 HD:
-1. Najpierw zainstaluj bazowy system **fpvOS** do Bank 2 za pomocą oficjalnego narzędzia **[fpvOS Recovery](https://github.com/gehee/fpvOS/releases)** (gogle przechodzą w tryb USB recovery, a fabryczny system BetaFPV zostaje bezpiecznie w Bank 1).
+1. Najpierw zainstaluj bazowy system **fpvOS** za pomocą oficjalnego narzędzia **[fpvOS Recovery](https://github.com/gehee/fpvOS/releases)**. Aktualizator sprawdzi gogle i wybierze bank instalacji, zachowując system fabryczny.
 2. Po pierwszym uruchomieniu `fpvOS` przejdź do **kroku 3** poniżej, aby wgrać **fpvOS · BlakMod Edition**.
 
 ---
@@ -44,7 +44,7 @@ Jeśli nigdy wcześniej nie wgrywałeś `fpvOS` na swoje VR04 HD:
      pip install pyserial
      python client_win.py --board p1-gnd install fpvos-vr04-hd-2026.11.beta1-blakmod.fwu
      ```
-6. **Nie odłączaj kabla podczas zapisu (~50 sekund).** Gogle same przejdą w tryb RAM, zweryfikują sumę kontrolną, zapiszą obraz do NAND Bank 2 i uruchomią się ponownie.
+6. **Nie odłączaj kabla podczas zapisu (~50 sekund).** Gogle przejdą w tryb RAM, zweryfikują sumę kontrolną, zainstalują system w banku wybranym przez aktualizator fpvOS i uruchomią się ponownie.
 7. Gdy zobaczysz komunikat:
    ```json
    "installed": true,
@@ -99,7 +99,7 @@ Aby odbiornik 5.8 GHz Analog (PAL 50 fps) działał z **zerem zgubionych ramek**
 ---
 
 ## 6. Bezpieczeństwo i powrót do fabrycznego systemu
-- Fabryczny system BetaFPV pozostaje bezpiecznie w **Bank 1**.
+- Aktualizator fpvOS wybiera bank i zachowuje system fabryczny.
 - W razie potrzeby możesz w każdej chwili wrócić do fabrycznego systemu lub innego obrazu `fpvOS` używając przełącznika banków / narzędzia `fpvOS recovery`.
 - **Nigdy nie odłączaj zasilania podczas wgrywania `.fwu`.**
 

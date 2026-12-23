@@ -727,19 +727,21 @@ class BlakModInstallerApp:
             if "inspect bank selection" in message.lower():
                 if self.lang == "PL":
                     message += (
-                        "\n\nFirmware nie rozpoznał lub nie wybrał prawidłowego banku NAND. "
-                        "To błąd układu lub stanu pamięci gogli, a nie przesyłania USB. "
+                        "\n\nAktualizator fpvOS zgłosił błąd transakcji NAND. Ten komunikat jest ogólny "
+                        "i nie potwierdza, że problem dotyczy wyboru banku; błąd może wystąpić podczas "
+                        "weryfikacji pakietu, zapisu lub odczytu kontrolnego. "
                         "Jeśli fpvOS uruchamia się, połącz gogle przez USB i wykonaj: "
                         "ssh root@192.168.3.1 fpvos-diag\n"
-                        "Zapisz pełny wynik i przekaż go opiekunowi projektu przed kolejną próbą."
+                        "Zapisz pełny wynik i przekaż go opiekunowi projektu."
                     )
                 else:
                     message += (
-                        "\n\nThe firmware could not identify or select a valid NAND bank. "
-                        "This is a goggles-side layout/state error, not a USB upload error. "
+                        "\n\nThe fpvOS updater reported a NAND transaction failure. This message is generic "
+                        "and does not confirm a bank-selection problem; failure can occur during package "
+                        "verification, writing, or readback. "
                         "If fpvOS boots, connect over USB and run: "
                         "ssh root@192.168.3.1 fpvos-diag\n"
-                        "Save the full output and share it with the maintainer before retrying."
+                        "Save the full output and share it with the maintainer."
                     )
             self.q.put(("err", message))
         finally:

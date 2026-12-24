@@ -1,0 +1,580 @@
+diff --git a/br-external/Config.in b/br-external/Config.in
+index a57ceea..b5b9dbb 100644
+--- a/br-external/Config.in
++++ b/br-external/Config.in
+@@ -19,6 +19,9 @@ source "$BR2_EXTERNAL_FPVOS_PATH/package/ar9311-firmware/Config.in"
+ source "$BR2_EXTERNAL_FPVOS_PATH/package/ar9311-radio/Config.in"
+ source "$BR2_EXTERNAL_FPVOS_PATH/package/ar9311-temp/Config.in"
+ source "$BR2_EXTERNAL_FPVOS_PATH/package/open8030/Config.in"
++source "$BR2_EXTERNAL_FPVOS_PATH/package/analogascention/Config.in"
++source "$BR2_EXTERNAL_FPVOS_PATH/package/analogascention-radio/Config.in"
++source "$BR2_EXTERNAL_FPVOS_PATH/package/blakmod-vr04/Config.in"
+ 
+ config BR2_PACKAGE_HOST_LZ4
+ 	bool "host lz4 image compressor"
+diff --git a/br-external/configs/p1gnd_defconfig b/br-external/configs/p1gnd_defconfig
+index 41b2d3c..f046403 100644
+--- a/br-external/configs/p1gnd_defconfig
++++ b/br-external/configs/p1gnd_defconfig
+@@ -25,7 +25,6 @@ BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
+ # mkfs.exfat, for DVR > Format SD Card (fpvos-format-dvr)
+ BR2_PACKAGE_EXFATPROGS=y
+ BR2_PACKAGE_E2FSPROGS=y
+-BR2_PACKAGE_MEMTESTER=y
+ BR2_PACKAGE_DROPBEAR=y
+ # BR2_PACKAGE_DROPBEAR_CLIENT is not set
+ BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y
+@@ -36,8 +35,6 @@ BR2_TARGET_ROOTFS_CPIO_UIMAGE=y
+ BR2_FPVOS_BOARD_P1_GND=y
+ BR2_PACKAGE_AR9311_MMC=y
+ BR2_PACKAGE_LIBDRM=y
+-BR2_PACKAGE_LIBDRM_INSTALL_TESTS=y
+-BR2_PACKAGE_AR9311_MEDIA_TEST=y
+ BR2_PACKAGE_KESTREL_NATIVE=y
+ 
+ BR2_PACKAGE_MTD=y
+@@ -65,3 +62,8 @@ BR2_PACKAGE_FPVOS_USB=y
+ BR2_PACKAGE_FPVOS_USB_BOARD="p1-gnd"
+ # The SoC temperature (hwmon ar9311_temp), for the receiver's canopy
+ BR2_PACKAGE_AR9311_TEMP=y
++
++# BlakMod analog receiver for VR04 HD
++BR2_PACKAGE_ANALOGASCENTION=y
++BR2_PACKAGE_ANALOGASCENTION_BOARD="betafpv_vr04"
++BR2_PACKAGE_BLAKMOD_VR04=y
+diff --git a/br-external/package/analogascention-radio/Config.in b/br-external/package/analogascention-radio/Config.in
+new file mode 100644
+index 0000000..32a186f
+--- /dev/null
++++ b/br-external/package/analogascention-radio/Config.in
+@@ -0,0 +1,9 @@
++config BR2_PACKAGE_ANALOGASCENTION_RADIO
++	bool
++	help
++	  The analog radio images of AnalogAscention, built from source:
++	  Open8030 at the commit AnalogAscention's firmware/build.sh
++	  pins, one with each of its firmware/open8030-analog.patch
++	  (the CPU path), -dmadiv.patch (the DMA stream with antenna
++	  diversity, its default) and -dmawide.patch. Selected by
++	  BR2_PACKAGE_ANALOGASCENTION.
+diff --git a/br-external/package/analogascention-radio/analogascention-radio.hash b/br-external/package/analogascention-radio/analogascention-radio.hash
+new file mode 100644
+index 0000000..3840836
+--- /dev/null
++++ b/br-external/package/analogascention-radio/analogascention-radio.hash
+@@ -0,0 +1,4 @@
++# Locally computed (Buildroot git archive and packaged license files)
++sha256  b6688ba8b5220fbd903712e90ebcc352fb9d96180d4f980c6004a97fa7789765  analogascention-radio-61f4dc7093f61049491fa8732141c7b1a8f32ad5-git4.tar.gz
++sha256  22849c80336e82893adf6191dbc313766162b24c7c551fcacf302a4a8dfea094  LICENSE
++sha256  e61b16f0f89fbbede0a6dcf4d05bbeb8e7eb0291e7db610a960259998c427fbf  THIRD_PARTY.md
+diff --git a/br-external/package/analogascention-radio/analogascention-radio.mk b/br-external/package/analogascention-radio/analogascention-radio.mk
+new file mode 100644
+index 0000000..2ec6aa8
+--- /dev/null
++++ b/br-external/package/analogascention-radio/analogascention-radio.mk
+@@ -0,0 +1,103 @@
++################################################################################
++#
++# analogascention-radio
++#
++################################################################################
++
++# AnalogAscention's analog radio images, built here from source instead of
++# taken from the release: Open8030 at the commit AnalogAscention's
++# firmware/build.sh pins, plus a patch that ships in AnalogAscention's source,
++# compiled with the same Zephyr and RISC-V compiler as the open8030 package
++# (Zephyr 4.3.0, Zephyr SDK 1.0.1: the versions Open8030's toolchain.json pins).
++# One image per patch, as its release has them (in /lib/firmware):
++#   analogascention.img          firmware/open8030-analog.patch: the CPU path
++#   analogascention-dmadiv.img   firmware/open8030-analog-dmadiv.patch: the DMA
++#                                stream with antenna diversity (mode 59), the
++#                                default sample path since 0.1.0-beta8
++#   analogascention-dmawide.img  firmware/open8030-analog-dmawide.patch: the
++#                                16 MHz DMA stream of antenna A (mode 43), what
++#                                its receiver takes without the one above
++# Not built: firmware/open8030-analog-dmafuse.patch (from 0.1.0-beta10 on), the
++# two-antenna pair stream's image for its receiver's experimental Antennas
++# FUSION, which kestrel-gnd does not offer.
++# Each patch is against the pinned commit itself (its release builds each in a
++# fresh clone): the variants are built in copies of the source taken before
++# the first patch, under variants/ (made by the patch step, on a fresh
++# extraction: it is never there before).
++#
++# The commit must be the one firmware/build.sh names: the build stops if it is
++# not. A new AnalogAscention release that moves it changes the version line
++# below and the hash file. ANALOGASCENTION_RADIO_SITE: a mirror with that commit.
++ANALOGASCENTION_RADIO_VERSION = 61f4dc7093f61049491fa8732141c7b1a8f32ad5
++ANALOGASCENTION_RADIO_SITE ?= https://github.com/gehee/Open8030.git
++ANALOGASCENTION_RADIO_SITE_METHOD = git
++ANALOGASCENTION_RADIO_LICENSE = MIT, GPL-3.0-or-later (the AnalogAscention patches), Apache-2.0 (Zephyr), GPL-3.0+ with GCC runtime exception (libgcc)
++ANALOGASCENTION_RADIO_LICENSE_FILES = LICENSE THIRD_PARTY.md
++ANALOGASCENTION_RADIO_PROFILE = profiles/betafpv-p1-goggle.c
++
++# Firmware for the radio chip: the target's toolchain is not used.
++ANALOGASCENTION_RADIO_ADD_TOOLCHAIN_DEPENDENCY = NO
++ANALOGASCENTION_RADIO_DEPENDENCIES = \
++	host-riscv64-zephyr-elf-toolchain host-zephyr host-zephyr-python \
++	host-ninja $(BR2_CMAKE_HOST_DEPENDENCY)
++# The patches are in AnalogAscention's source: extracted (or, with
++# ANALOGASCENTION_OVERRIDE_SRCDIR, copied) before this package is patched.
++ANALOGASCENTION_RADIO_PATCH_DEPENDENCIES = analogascention
++
++# The variants, by image name without .img: the patch of each is
++# firmware/open8030-NAME.patch with "analogascention" read as "analog", its
++# reference SHA-256 firmware/NAME.img.sha256.
++ANALOGASCENTION_RADIO_VARIANTS = analogascention-dmadiv analogascention-dmawide
++
++define ANALOGASCENTION_RADIO_APPLY_PATCH
++	grep -qx 'commit=$(ANALOGASCENTION_RADIO_VERSION)' $(ANALOGASCENTION_DIR)/firmware/build.sh || \
++		{ echo "analogascention-radio: AnalogAscention's firmware/build.sh pins another Open8030 commit than $(ANALOGASCENTION_RADIO_VERSION):" \
++			"$$(grep -m1 '^commit=' $(ANALOGASCENTION_DIR)/firmware/build.sh)" >&2; exit 1; }
++	$(foreach v,$(ANALOGASCENTION_RADIO_VARIANTS),
++		mkdir -p $(@D)/variants/$(v)
++		tar -C $(@D) --exclude=./variants -cf - . | tar -C $(@D)/variants/$(v) -xf -
++		$(APPLY_PATCHES) $(@D)/variants/$(v) $(ANALOGASCENTION_DIR)/firmware $(subst analogascention,open8030-analog,$(v)).patch
++	)
++	$(APPLY_PATCHES) $(@D) $(ANALOGASCENTION_DIR)/firmware open8030-analog.patch
++endef
++ANALOGASCENTION_RADIO_POST_PATCH_HOOKS += ANALOGASCENTION_RADIO_APPLY_PATCH
++
++# The same build as firmware/build.sh: ./open8030 image --profile
++# profiles/betafpv-p1-goggle.c (SDIO transport), in the tree $(1), to
++# $(1)/$(2).img. The result is compared with the reference SHA-256
++# AnalogAscention publishes; a difference is only reported (expected once the
++# patch or the toolchain moves).
++define ANALOGASCENTION_RADIO_BUILD_ONE
++	cd $(1) && $(HOST_MAKE_ENV) USER_CACHE_DIR=$(1)/build/cache \
++		$(HOST_DIR)/bin/python3 ./open8030 image \
++		--profile $(ANALOGASCENTION_RADIO_PROFILE) \
++		--output $(1)/$(2).img \
++		\
++		--zephyr $(HOST_ZEPHYR_WORKSPACE)/zephyr \
++		--toolchain $(HOST_RISCV64_ZEPHYR_ELF_TOOLCHAIN_INSTALL_DIR) \
++		--python $(HOST_DIR)/bin/python3 \
++		--build-dir $(1)/build
++	ref=$$(cut -d' ' -f1 $(ANALOGASCENTION_DIR)/firmware/$(2).img.sha256); \
++	got=$$(sha256sum $(1)/$(2).img | cut -d' ' -f1); \
++	if [ "$$got" = "$$ref" ]; then \
++		echo "analogascention-radio: $(2).img $$got, the same as AnalogAscention's reference"; \
++	else \
++		echo "analogascention-radio: WARNING: $(2).img $$got differs from AnalogAscention's reference $$ref" >&2; \
++	fi
++endef
++
++define ANALOGASCENTION_RADIO_BUILD_CMDS
++	$(call ANALOGASCENTION_RADIO_BUILD_ONE,$(@D),analogascention)
++	$(foreach v,$(ANALOGASCENTION_RADIO_VARIANTS),
++		$(call ANALOGASCENTION_RADIO_BUILD_ONE,$(@D)/variants/$(v),$(v))
++	)
++endef
++
++define ANALOGASCENTION_RADIO_INSTALL_TARGET_CMDS
++	$(INSTALL) -D -m 0644 $(@D)/analogascention.img $(TARGET_DIR)/lib/firmware/analogascention.img
++	$(foreach v,$(ANALOGASCENTION_RADIO_VARIANTS),
++		$(INSTALL) -D -m 0644 $(@D)/variants/$(v)/$(v).img $(TARGET_DIR)/lib/firmware/$(v).img
++	)
++endef
++
++$(eval $(generic-package))
+diff --git a/br-external/package/analogascention/Config.in b/br-external/package/analogascention/Config.in
+new file mode 100644
+index 0000000..a4482b0
+--- /dev/null
++++ b/br-external/package/analogascention/Config.in
+@@ -0,0 +1,40 @@
++config BR2_PACKAGE_ANALOGASCENTION
++	bool "analogascention"
++	depends on BR2_aarch64
++	depends on BR2_TOOLCHAIN_HAS_THREADS
++	depends on BR2_HOSTARCH = "x86_64" || BR2_HOSTARCH = "aarch64" # prebuilt RISC-V compiler
++	select BR2_PACKAGE_ANALOGASCENTION_RADIO
++	help
++	  AnalogAscention: an analog 5.8 GHz FM video receiver for
++	  boxes with an Artosyn AR8030 radio (reference board: Caddx
++	  Ascent VRX Pro with fpvOS). Installs the receiver
++	  application, the control script that switches between the
++	  box's normal mode and the analog receiver, the start-up
++	  mode init script, and the analog radio images (loaded into
++	  the radio's RAM only), which analogascention-radio builds
++	  from Open8030 and the project's patches. The radio config is made at each
++	  start from the box's own HD config,
++	  /lib/firmware/bb_config_gnd_open8030.json (fpvOS's open8030
++	  package installs it).
++
++	  Recording and playback are built in when
++	  BR2_PACKAGE_ROCKCHIP_MPP is enabled.
++
++	  The control and init scripts are written for fpvOS (its
++	  S60ar8030, S70kestrel and /ar8030soc/bb_only.sh).
++
++	  https://github.com/abdukir/AnalogAscention
++
++if BR2_PACKAGE_ANALOGASCENTION
++
++config BR2_PACKAGE_ANALOGASCENTION_BOARD
++	string "board file"
++	default "ascent_vrx_pro"
++	help
++	  Name of the board file in app/boards/ (without .c).
++
++endif
++
++comment "analogascention needs a toolchain w/ threads"
++	depends on BR2_aarch64
++	depends on !BR2_TOOLCHAIN_HAS_THREADS
+diff --git a/br-external/package/analogascention/analogascention.hash b/br-external/package/analogascention/analogascention.hash
+new file mode 100644
+index 0000000..64ef0df
+--- /dev/null
++++ b/br-external/package/analogascention/analogascention.hash
+@@ -0,0 +1,6 @@
++# The release's source tarball (an asset of the release, made by git archive of the tag)
++sha256  8902cb7d12f437ae24961b07a07233e40d5d582cc9c96e553f798bc07f220738  analogascention-0.1.0-beta10.tar.gz
++# Licence files
++sha256  3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  LICENSE
++sha256  13831d02389d917d22fcfa6c79f98f8acbf61d230add0e73a4d4dc5f3bfb9e56  ui/font/OFL-ChakraPetch.txt
++sha256  d815a48328f580f05efbe4a6c2b3eaf49f4bd7095ddc5ebbd23b73dc8fd8c49c  ui/third_party/LICENSE-stb.txt
+diff --git a/br-external/package/analogascention/analogascention.mk b/br-external/package/analogascention/analogascention.mk
+new file mode 100644
+index 0000000..5f15717
+--- /dev/null
++++ b/br-external/package/analogascention/analogascention.mk
+@@ -0,0 +1,52 @@
++################################################################################
++#
++# analogascention
++#
++################################################################################
++
++# AnalogAscention is its own project: https://github.com/abdukir/AnalogAscention
++# The source is a release asset (analogascention-VERSION.tar.gz, made by git
++# archive), checked against analogascention.hash. The prebuilt radio images the
++# release also carries are not used: analogascention-radio builds them from
++# Open8030 and the patches in this source. A new release changes the version line
++# below and the hash file, and analogascention-radio's version and hash when it
++# moves the Open8030 commit.
++#
++# To build a local checkout instead, without any download:
++# ANALOGASCENTION_OVERRIDE_SRCDIR=/path/to/AnalogAscention (in local.mk or on the
++# make command line); its firmware/open8030-analog*.patch are the ones built.
++ANALOGASCENTION_VERSION ?= 0.1.0-beta10
++ANALOGASCENTION_SITE ?= https://github.com/abdukir/AnalogAscention/releases/download/v$(ANALOGASCENTION_VERSION)
++ANALOGASCENTION_LICENSE = GPL-3.0-or-later, GPL-2.0-or-later (radio link client), OFL-1.1 (font), MIT or Public Domain (stb_truetype)
++ANALOGASCENTION_LICENSE_FILES = LICENSE ui/font/OFL-ChakraPetch.txt ui/third_party/LICENSE-stb.txt
++
++ANALOGASCENTION_BOARD = $(call qstrip,$(BR2_PACKAGE_ANALOGASCENTION_BOARD))
++
++# Recording and playback (DVR) need the hardware codec library, Rockchip MPP:
++# built in when the system has it, and the application is then linked
++# dynamically. Without it the application is static and has no DVR.
++ifeq ($(BR2_PACKAGE_ROCKCHIP_MPP),y)
++ANALOGASCENTION_DEPENDENCIES += rockchip-mpp
++ANALOGASCENTION_MAKE_OPTS += \
++	MPP_INC=$(STAGING_DIR)/usr/include/rockchip \
++	MPP_LIB=$(STAGING_DIR)/usr/lib
++endif
++
++define ANALOGASCENTION_BUILD_CMDS
++	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) \
++		CROSS="$(TARGET_CROSS)" \
++		CFLAGS="$(TARGET_CFLAGS) -O3 -ffast-math -Wall" \
++		BOARD="$(ANALOGASCENTION_BOARD)" \
++		$(ANALOGASCENTION_MAKE_OPTS) \
++		build/analogascention
++endef
++
++# No radio config is installed: analogascention-ctl makes it at each start from
++# the box's own (/lib/firmware/bb_config_gnd_open8030.json, which fpvOS's
++# open8030 package installs), as its content is the radio vendor's.
++define ANALOGASCENTION_INSTALL_TARGET_CMDS
++	$(INSTALL) -D -m 0755 $(@D)/build/analogascention $(TARGET_DIR)/usr/bin/analogascention
++	$(INSTALL) -D -m 0755 $(@D)/packaging/fpvos/analogascention-ctl $(TARGET_DIR)/usr/sbin/analogascention-ctl
++endef
++
++$(eval $(generic-package))
+diff --git a/br-external/package/blakmod-vr04/Config.in b/br-external/package/blakmod-vr04/Config.in
+new file mode 100644
+index 0000000..408e5ec
+--- /dev/null
++++ b/br-external/package/blakmod-vr04/Config.in
+@@ -0,0 +1,5 @@
++config BR2_PACKAGE_BLAKMOD_VR04
++	bool "BlakMod VR04 mode switch"
++	depends on BR2_aarch64
++	help
++	  Physical-button HD/analog mode switch for BetaFPV VR04 HD.
+diff --git a/br-external/package/blakmod-vr04/blakmod-vr04.mk b/br-external/package/blakmod-vr04/blakmod-vr04.mk
+new file mode 100644
+index 0000000..94c1127
+--- /dev/null
++++ b/br-external/package/blakmod-vr04/blakmod-vr04.mk
+@@ -0,0 +1,18 @@
++################################################################################
++# BlakMod VR04 HD mode switch
++################################################################################
++BLAKMOD_VR04_VERSION = 1
++BLAKMOD_VR04_SITE = $(BR2_EXTERNAL_FPVOS_PATH)/package/blakmod-vr04
++BLAKMOD_VR04_SITE_METHOD = local
++BLAKMOD_VR04_LICENSE = MIT
++BLAKMOD_VR04_LICENSE_FILES = vr04-mode-switch.c
++
++define BLAKMOD_VR04_BUILD_CMDS
++	$(TARGET_CC) $(TARGET_CFLAGS) -O2 -Wall -o $(@D)/vr04-mode-switch $(@D)/vr04-mode-switch.c
++endef
++
++define BLAKMOD_VR04_INSTALL_TARGET_CMDS
++	$(INSTALL) -D -m 0755 $(@D)/vr04-mode-switch $(TARGET_DIR)/usr/sbin/vr04-mode-switch
++	$(INSTALL) -D -m 0755 $(@D)/vr04-analog-ctl $(TARGET_DIR)/usr/sbin/vr04-analog-ctl
++endef
++$(eval $(generic-package))
+diff --git a/br-external/package/blakmod-vr04/vr04-analog-ctl b/br-external/package/blakmod-vr04/vr04-analog-ctl
+new file mode 100644
+index 0000000..521872b
+--- /dev/null
++++ b/br-external/package/blakmod-vr04/vr04-analog-ctl
+@@ -0,0 +1,115 @@
++#!/bin/sh
++# Standalone HD <-> Analog switcher for BetaFPV VR04 HD (fpvOS BlakMod Edition)
++# Works completely standalone from built-in firmware/binary, and optionally
++# prefers newer override files in /mnt/sd/analog/ when present.
++SD_DIR=/mnt/sd/analog
++FW_ANALOG=analogascention-dmadiv.img
++FW_HD=open8030.img
++CFG=open8030.json
++MMC=/sys/bus/platform/drivers/dwmmc_artosyn
++HOST=1b00000.mmc
++PWRSEQ=/sys/bus/platform/drivers/ar9311-radio-pwrseq
++LOG=/tmp/vr04-analog.log
++DLOG=/tmp/vr04-mode-switch.log
++LOCK=/run/vr04-analog.lock
++
++exec 9>"$LOCK"
++flock -n 9 || { echo "vr04-analog-ctl: switch already in progress" >&2; exit 0; }
++
++is_analog() {
++    ps | grep -v grep | grep -q 'aa-vr04'
++}
++
++reset_radio() {
++    fw="$1"
++    shift
++    dev=
++    for d in "$PWRSEQ"/*; do
++        [ -L "$d" ] && [ -e "$d/driver" ] && dev=${d##*/}
++    done
++    [ -n "$dev" ] || { echo "vr04-analog-ctl: no pwrseq device" >&2; return 1; }
++    [ ! -e "$MMC/$HOST" ] || echo "$HOST" > "$MMC/unbind" || return 1
++    ! grep -q '^arlink ' /proc/modules || rmmod arlink || return 1
++    echo "$dev" > "$PWRSEQ/unbind" && echo "$dev" > "$PWRSEQ/bind" && echo "$HOST" > "$MMC/bind" || return 1
++    modprobe arlink fw_name="$fw" cfg_name="$CFG" "$@" || return 1
++    i=0
++    while [ "$i" -lt 24 ]; do
++        [ -c /dev/arlink0 ] && return 0
++        sleep 0.25
++        i=$((i + 1))
++    done
++    return 1
++}
++
++resolve_bins() {
++    mkdir -p /mnt/sd/fpvos/recordings /mnt/sd/fpvos/analog-dvr 2>/dev/null || true
++    if [ -f "$SD_DIR/$FW_ANALOG" ]; then
++        cp "$SD_DIR/$FW_ANALOG" "/lib/firmware/$FW_ANALOG" 2>/dev/null || true
++    fi
++    if [ -f "$SD_DIR/aa-vr04" ]; then
++        cp "$SD_DIR/aa-vr04" /tmp/aa-vr04 && chmod +x /tmp/aa-vr04
++        AA_BIN=/tmp/aa-vr04
++    else
++        AA_BIN=/usr/bin/aa-vr04
++    fi
++}
++
++do_daemon() {
++    if ! ps | grep -v grep | grep -q 'vr04-mode-switch'; then
++        nohup /usr/sbin/vr04-mode-switch </dev/null >>"$DLOG" 2>&1 9>&- &
++        echo "vr04-analog-ctl: button daemon started (hold BACK 2.5s to toggle HD <-> Analog)"
++    fi
++}
++
++do_start() {
++    resolve_bins
++    do_daemon
++    /etc/init.d/S60kestrel-gnd stop 2>/dev/null || true
++    killall kestrel-gnd aa-vr04 2>/dev/null || true
++    sleep 0.6
++    killall -9 aa-vr04 2>/dev/null || true
++    sleep 0.2
++    if [ ! -f /tmp/.vr04-analog-fw ] || [ ! -c /dev/arlink0 ]; then
++        reset_radio "$FW_ANALOG" rx_queue_kb=4096 sock_queue_kb=4096 || {
++            echo "vr04-analog-ctl: analog radio load failed, restoring HD" >&2
++            reset_radio "$FW_HD" || true
++            /etc/init.d/S60kestrel-gnd start 9>&- 2>/dev/null || true
++            exit 1
++        }
++        touch /tmp/.vr04-analog-fw
++    fi
++    # Mode 29 (narrow DMA + classic ardsp decoder): low SDIO bandwidth & CPU load on dual-core AR9311
++    AA_ENV="AA_SAMPLE_PATH=dma AA_DECODER=fast AA_FAST_THREAD=1 AA_FAST_CORE=1 AA_FAST_PRIO=5 AA_FAST_HALF=1 AA_FAST_CSMOOTH=0 AA_FAST_IQ=0 AA_MAIN_CORE=0 AA_AFC_SIDE=1 AAF_LIGHT_TL=1 AAF_PAIR=0 AAF_BACKW=0 AAF_CR=0 AAF_WEAK=0 AAF_DRIFT=0 AAF_INTERP=0 AAF_WLOOP=0 AAF_NSTAIL=0 AAF_EARLY=0 AA_DEBUG_HOOKS=1"
++    [ -f "$SD_DIR/mode.env" ] && . "$SD_DIR/mode.env"
++    nohup env $AA_ENV "$AA_BIN" </dev/null >"$LOG" 2>&1 9>&- &
++    sleep 1
++    echo "vr04-analog-ctl: AnalogAscention started ($AA_BIN, PID $!, env: $AA_ENV)"
++}
++
++do_stop() {
++    killall aa-vr04 2>/dev/null || true
++    sleep 0.6
++    killall -9 aa-vr04 2>/dev/null || true
++    sleep 0.2
++    rm -f /tmp/.vr04-analog-fw
++    reset_radio "$FW_HD" || true
++    /etc/init.d/S60kestrel-gnd start 9>&- 2>/dev/null || true
++    echo "vr04-analog-ctl: returned to fpvOS HD"
++}
++
++do_toggle() {
++    if is_analog; then do_stop; else do_start; fi
++}
++
++case "${1:-toggle}" in
++    start)   do_start ;;
++    stop)    do_stop ;;
++    toggle)  do_toggle ;;
++    restart) do_start ;;
++    daemon)  do_daemon ;;
++    status)
++        if is_analog; then echo "mode: ANALOG"; else echo "mode: HD"; fi
++        ps | grep -E 'aa-vr04|kestrel-gnd|vr04-mode-switch' | grep -v grep
++        ;;
++    *) echo "Usage: $0 {start|stop|toggle|restart|daemon|status}" >&2; exit 1 ;;
++esac
+diff --git a/br-external/package/blakmod-vr04/vr04-mode-switch.c b/br-external/package/blakmod-vr04/vr04-mode-switch.c
+new file mode 100644
+index 0000000..c8d9390
+--- /dev/null
++++ b/br-external/package/blakmod-vr04/vr04-mode-switch.c
+@@ -0,0 +1,111 @@
++// SPDX-License-Identifier: MIT
++// Lightweight HD <-> Analog physical button switcher for BetaFPV VR04 HD (fpvOS).
++// Watches /dev/input/event0 (p1-goggle-keys) passively (0% CPU via poll()).
++// Holding BACK (KEY_BACK = 158) for 2.5 seconds toggles between fpvOS HD and AnalogAscention.
++#include <errno.h>
++#include <fcntl.h>
++#include <linux/input.h>
++#include <poll.h>
++#include <signal.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++#define DEV_PATH     "/dev/input/event0"
++#define CTL_PATH     "/usr/sbin/vr04-analog-ctl"
++#define SD_CTL_PATH  "/mnt/sd/analog/vr04-analog-ctl"
++#define KEY_TOGGLE   158   // KEY_BACK on p1-goggle-keys
++#define HOLD_MS      2500
++#define COOLDOWN_MS  5000
++
++static volatile sig_atomic_t running = 1;
++static void on_sig(int s) { (void)s; running = 0; }
++
++static int64_t now_ms(void) {
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
++}
++
++static void trigger_toggle(void) {
++    const char *ctl = (access(CTL_PATH, X_OK) == 0) ? CTL_PATH : SD_CTL_PATH;
++    fprintf(stderr, "vr04-mode-switch: BACK held %dms -> running %s toggle\n", HOLD_MS, ctl);
++    fflush(stderr);
++    pid_t pid = fork();
++    if (pid == 0) {
++        setsid();
++        execl("/bin/sh", "sh", ctl, "toggle", (char *)NULL);
++        _exit(127);
++    } else if (pid > 0) {
++        int st = 0;
++        waitpid(pid, &st, 0);
++        fprintf(stderr, "vr04-mode-switch: toggle finished (rc=%d)\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
++        fflush(stderr);
++    }
++}
++
++int main(void) {
++    signal(SIGTERM, on_sig);
++    signal(SIGINT, on_sig);
++    signal(SIGCHLD, SIG_DFL);
++
++    int fd = -1;
++    int held = 0;
++    int fired = 0;
++    int64_t press_t = 0;
++    int64_t cooldown_until = 0;
++
++    fprintf(stderr, "vr04-mode-switch: started (hold BACK %.1fs to toggle HD <-> Analog)\n", HOLD_MS / 1000.0);
++    fflush(stderr);
++
++    while (running) {
++        if (fd < 0) {
++            fd = open(DEV_PATH, O_RDONLY | O_NONBLOCK);
++            if (fd < 0) {
++                usleep(500000);
++                continue;
++            }
++        }
++        int timeout_ms = -1;
++        if (held && !fired) {
++            int64_t rem = (press_t + HOLD_MS) - now_ms();
++            timeout_ms = (rem > 0) ? (int)rem : 0;
++        }
++        struct pollfd pfd = { .fd = fd, .events = POLLIN };
++        int pr = poll(&pfd, 1, timeout_ms);
++        if (pr < 0) {
++            if (errno == EINTR) continue;
++            close(fd); fd = -1;
++            continue;
++        }
++        int64_t t = now_ms();
++        if (pr > 0 && (pfd.revents & POLLIN)) {
++            struct input_event ev;
++            while (read(fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
++                if (ev.type == EV_KEY && ev.code == KEY_TOGGLE) {
++                    if (ev.value == 1) {
++                        if (!held) { held = 1; fired = 0; press_t = t; }
++                    } else if (ev.value == 0) {
++                        held = 0; fired = 0;
++                    }
++                } else if (ev.type == EV_KEY && ev.value == 1 && ev.code != KEY_TOGGLE) {
++                    // Another button pressed: cancel hold
++                    held = 0; fired = 0;
++                }
++            }
++        }
++        if (held && !fired && (t - press_t) >= HOLD_MS) {
++            fired = 1;
++            if (t >= cooldown_until) {
++                trigger_toggle();
++                cooldown_until = now_ms() + COOLDOWN_MS;
++            }
++        }
++    }
++    if (fd >= 0) close(fd);
++    return 0;
++}
+diff --git a/br-external/package/fpvos-update/backends/p1-gnd/profile.json b/br-external/package/fpvos-update/backends/p1-gnd/profile.json
+index 3a378ab..fc9c9e4 100644
+--- a/br-external/package/fpvos-update/backends/p1-gnd/profile.json
++++ b/br-external/package/fpvos-update/backends/p1-gnd/profile.json
+@@ -15,7 +15,7 @@
+   "limits": [
+     6291456,
+     61440,
+-    16777216
++    20971520
+   ],
+   "counts": [
+     3,

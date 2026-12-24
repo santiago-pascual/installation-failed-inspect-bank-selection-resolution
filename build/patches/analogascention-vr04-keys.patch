@@ -1,0 +1,69 @@
+diff --git a/app/board.h b/app/board.h
+index 0684ee3..ccababd 100644
+--- a/app/board.h
++++ b/app/board.h
+@@ -34,6 +34,7 @@ typedef struct {
+      * full-scale voltage, the voltage of each key, the window around it, and the level at or below which no key
+      * is down */
+     const char *key_adc_path; int key_adc_max, key_adc_mv;
++    const char *key_event_path; /* Linux input-event device, when the board has discrete keys */
+     int key_mv[AA_KEY_COUNT]; int key_window_mv, key_none_mv;
+     const char *drm_card;            /* display device */
+     const char *settings_path;       /* where the menu keeps its settings (must be writable, must not be NAND) */
+diff --git a/app/boards/betafpv_vr04.c b/app/boards/betafpv_vr04.c
+new file mode 100644
+index 0000000..dec5cc2
+--- /dev/null
++++ b/app/boards/betafpv_vr04.c
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// BetaFPV VR04 HD (P1_GND): discrete keys arrive as Linux input events.
++#include <stddef.h>
++#include "../board.h"
++const aa_board_t aa_board = {
++    .name = "BetaFPV VR04 HD",
++    .key_adc_path = NULL, .key_event_path = "/dev/input/event0",
++    .drm_card = "/dev/dri/card0",
++    .settings_path = "/mnt/sd/analogascention.conf",
++    .dvr_path = "/mnt/sd/fpvos/analog-dvr",
++    .temp_path = "/sys/class/thermal/thermal_zone0/temp",
++    .back_to_hd = "/usr/sbin/vr04-analog-ctl stop",
++    .restart = "/usr/sbin/vr04-analog-ctl",
++    .radio_image = "analogascention-vr04-sdio.img",
++    .frame_length = NULL, .display = NULL,
++    .auto_max_w = 1920, .auto_max_h = 1080,
++    .audio_dev = NULL,
++};
+diff --git a/app/main.c b/app/main.c
+index b3b8169..71be789 100644
+--- a/app/main.c
++++ b/app/main.c
+@@ -11,6 +11,7 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <linux/netlink.h>
++#include <linux/input.h>
+ #include <math.h>
+ #include <poll.h>
+ #include <pthread.h>
+@@ -1058,6 +1059,20 @@ static int key_mv(void) {
+ typedef struct { int pending, stable, held; unsigned next_rep; } keystate_t;
+ // one poll: the key that was just pressed (or repeats), else K_NONE
+ static int key_poll(keystate_t *k, unsigned now) {
++    static int evfd = -1, evheld = K_NONE;
++    if (aa_board.key_event_path) {
++        if (evfd < 0) evfd = open(aa_board.key_event_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
++        if (evfd >= 0) { struct input_event ev; while (read(evfd, &ev, sizeof ev) == sizeof ev) {
++            if (ev.type != EV_KEY) continue; int key = K_NONE;
++            switch (ev.code) { case KEY_UP: key=AA_KEY_UP; break; case KEY_DOWN: key=AA_KEY_DOWN; break; case KEY_LEFT: key=AA_KEY_LEFT; break; case KEY_RIGHT: key=AA_KEY_RIGHT; break; case KEY_ENTER: case KEY_OK: key=AA_KEY_OK; break; case KEY_ESC: case KEY_BACK: key=AA_KEY_ESC; break; case KEY_RECORD: case KEY_CAMERA: key=AA_KEY_REC; break; default: break; }
++            if (key != K_NONE) evheld = ev.value ? key : K_NONE;
++        }}
++        const int cur = evheld;
++        if (cur == K_NONE) { k->pending=K_NONE; k->stable=0; k->held=K_NONE; return K_NONE; }
++        if (cur != k->held) { k->held=cur; k->next_rep=now+450; return cur; }
++        if (cur <= AA_KEY_RIGHT && (int)(now-k->next_rep)>=0) { k->next_rep=now+140; return cur|KEY_REP; }
++        return K_NONE;
++    }
+     const int mv = key_mv(); const int cur = mv < 0 ? K_NONE : key_classify(mv);
+     if (cur != k->pending) { k->pending = cur; k->stable = 0; return K_NONE; }
+     if (k->stable < 1) { k->stable++; if (k->stable < 1) return K_NONE; }

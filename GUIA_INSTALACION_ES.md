@@ -15,7 +15,11 @@ Este mensaje puede aparecer tras una carga completa. La coincidencia del USB por
 
 En nuestro equipo el paquete original con SHA256 indicado abajo pasó la verificación en RAM. Una reconstrucción local fue rechazada antes de instalar. No se debe asumir que el mismo paquete funcionará en todas las versiones.
 
-## Instalación de BlakMod
+## Instalación sencilla con la release de este fork
+
+Descargá `BlakMod-Installation-Windows.zip` desde la sección Releases y extraé todo en una carpeta. Con fpvOS base funcionando y las gafas estándar conectadas por USB-C, ejecutá `Instalar_BlakMod.bat`. El instalador comprueba el SHA256, muestra la identidad y verifica en RAM antes de pedir confirmación para instalar. Mantené la alimentación y el USB conectados hasta `boot_verified: true`. Necesitás Python 3.10+ e Internet para instalar pyserial la primera vez.
+
+## Instalación de BlakMod por consola
 
 1. Descargá el archivo `fpvos-vr04-hd-2026.11.beta1-blakmod.fwu` de la publicación oficial y extraé el código de este fork en una carpeta.
 2. Abrí PowerShell en esa carpeta. Comprobá el hash:

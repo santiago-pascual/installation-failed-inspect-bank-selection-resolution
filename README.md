@@ -1,5 +1,15 @@
 # fpvOS · BlakMod Edition — BetaFPV VR04 HD
 
+**Instalación en Windows**
+
+1. Descargá y extraé el ZIP de la última release de este fork.
+2. Instalá Python 3.10+ y prepará fpvOS base en las gafas siguiendo la [guía desde cero](GUIA_INSTALACION_ES.md).
+3. Con las VR04 HD estándar encendidas en HD y conectadas por USB-C, ejecutá `Instalar_BlakMod.bat`. El instalador verifica el paquete antes de solicitar la escritura.
+4. Para transmitir, abrí `PC_a_gafas.bat` o `Gafas_a_PC.bat`.
+
+La release incluye el firmware original verificado, las herramientas y la guía. Solo para VR04 HD estándar, sin Pro.
+
+
 **Standalone Dual-Mode Custom Firmware (Digital HD + 5.8 GHz Analog + Hardware Wave5 DVR + 1080p60 PC Screen Stream)** for **BetaFPV VR04 HD** *(non-Pro, Artosyn AR9311 + AR8030 SDIO)*.
 
 [![Watch Presentation on YouTube](assets/banner_blakmod_vr04.jpg)](https://youtu.be/gDYycnnQeLA)

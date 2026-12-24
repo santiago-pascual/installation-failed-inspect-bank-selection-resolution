@@ -37,17 +37,17 @@ def detect_encoder(ffmpeg_exe):
     return "libx265"
 
 
-def build_ffmpeg_cmd(ffmpeg_exe, encoder, fps, bitrate_mbps, capture_mode):
-    cmd = [ffmpeg_exe, "-hide_banner", "-loglevel", "warning"]
+def build_ffmpeg_cmd(ffmpeg_exe, encoder, fps, bitrate_mbps, capture_mode, width=1920, height=1080):
+    cmd = [ffmpeg_exe, "-hide_banner", "-loglevel", "error"]
     if capture_mode == "ddagrab":
         cmd += [
             "-filter_complex",
-            f"ddagrab=framerate={fps}:video_size=1920x1080,hwdownload,format=bgra,format=nv12",
+            f"ddagrab=framerate={fps},hwdownload,format=bgra,scale={width}:{height},format=nv12",
         ]
     else:
         cmd += [
-            "-f", "gdigrab", "-framerate", str(fps), "-i", "desktop",
-            "-vf", "scale=1920:1080,format=nv12",
+            "-f", "gdigrab", "-thread_queue_size", "1", "-framerate", str(fps), "-i", "desktop",
+            "-vf", f"scale={width}:{height}:flags=fast_bilinear,format=nv12",
         ]
 
     br = f"{bitrate_mbps}M"
@@ -81,10 +81,10 @@ def build_ffmpeg_cmd(ffmpeg_exe, encoder, fps, bitrate_mbps, capture_mode):
             "-c:v", "libx265",
             "-preset", "ultrafast", "-tune", "zerolatency",
             "-b:v", br, "-maxrate", br, "-bufsize", "2M",
-            "-x265-params", f"bframes=0:repeat-headers=1:keyint={fps}",
+            "-x265-params", f"bframes=0:repeat-headers=1:keyint={max(1, fps // 2)}:frame-threads=1:log-level=error",
         ]
 
-    cmd += ["-an", "-f", "hevc", "-"]
+    cmd += ["-an", "-flush_packets", "1", "-f", "hevc", "-"]
     return cmd
 
 
@@ -176,13 +176,15 @@ def main():
     ap.add_argument("--capture", choices=["ddagrab", "gdigrab"], default="ddagrab",
                     help="Capture backend (default: ddagrab)")
     ap.add_argument("--encoder", default="auto", help="HEVC encoder (auto/hevc_amf/hevc_nvenc/hevc_qsv/libx265)")
+    ap.add_argument("--resolution", choices=["720", "1080"], default="1080", help="Output height")
     ap.add_argument("--record", default="", help="Optional MP4 path to save the exact HEVC stream sent to goggles")
     ap.add_argument("--duration", type=float, default=0.0, help="Optional auto-stop duration in seconds (0 = manual)")
     args = ap.parse_args()
 
+    width, height = (1280, 720) if args.resolution == "720" else (1920, 1080)
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     enc = detect_encoder(ffmpeg_exe) if args.encoder == "auto" else args.encoder
-    print(f"[BlakMod PC->VR04] Encoder: {enc} | Capture: {args.capture} | 1920x1080@{args.fps}fps {args.bitrate}Mbps")
+    print(f"[BlakMod PC->VR04] Encoder: {enc} | Capture: {args.capture} | {width}x{height}@{args.fps}fps {args.bitrate}Mbps")
     print(f"[BlakMod PC->VR04] Connecting to {args.host}:{args.port}...")
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -195,11 +197,11 @@ def main():
         sys.exit(1)
     sock.settimeout(None)
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
     print("[BlakMod PC->VR04] Connected! Streaming PC screen to goggles... Press Ctrl+C to stop.")
 
-    cmd = build_ffmpeg_cmd(ffmpeg_exe, enc, args.fps, args.bitrate, args.capture)
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
+    cmd = build_ffmpeg_cmd(ffmpeg_exe, enc, args.fps, args.bitrate, args.capture, width, height)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=0)
 
     rec_raw_path = (args.record + ".hevc") if args.record else ""
     rec_f = open(rec_raw_path, "wb") if rec_raw_path else None
@@ -232,6 +234,8 @@ def main():
     except (BrokenPipeError, ConnectionResetError):
         print("\n[BlakMod PC->VR04] Goggles closed connection.")
     finally:
+        if proc.poll() is not None and proc.returncode:
+            print(f"[BlakMod PC->VR04] FFmpeg fallo con codigo {proc.returncode}.", flush=True)
         try:
             proc.terminate()
             proc.wait(timeout=2)

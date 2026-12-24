@@ -133,8 +133,26 @@ def composite_analog(vid_rgb: np.ndarray | None, osd_bgra: np.ndarray | None, os
     return base
 
 
+def preview_analog(vid_rgb, osd_bgra, osd_vis):
+    """Composite directly at preview size to avoid full-HD work per field."""
+    w, h = 960, 540
+    if vid_rgb is None:
+        base = np.zeros((h, w, 3), dtype=np.uint8)
+    else:
+        base = np.ascontiguousarray(scale_nearest_rgb(vid_rgb, w, h))
+    if osd_vis and osd_bgra is not None:
+        osd = scale_nearest_rgba(osd_bgra, w, h)
+        alpha = osd[:, :, 3].astype(np.uint16)
+        mask = alpha > 0
+        if np.any(mask):
+            bg = base[mask].astype(np.uint16)
+            fg = osd[mask][:, [2, 1, 0]].astype(np.uint16)
+            base[mask] = np.clip(fg + (bg * (255 - alpha[mask, None]) + 127) // 255, 0, 255).astype(np.uint8)
+    return base
+
 class RecorderState:
     def __init__(self):
+        self.preview = False
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.frame_rgb = np.zeros((OUT_H, OUT_W, 3), dtype=np.uint8)
@@ -183,11 +201,15 @@ def receiver_loop(host: str, port: int, st: RecorderState):
                         st.hd_canvas = np.zeros((h, w, 4), dtype=np.uint8)
                     apply_spans_bgra(st.hd_canvas, payload, bool(flags & 1))
                     # BGRA -> RGB (opaque wallpaper/UI over black)
-                    rgb = st.hd_canvas[:, :, [2, 1, 0]]
-                    if w != OUT_W or h != OUT_H:
-                        rgb = scale_nearest_rgb(rgb, OUT_W, OUT_H)
-                    else:
+                    if st.preview:
+                        rgb = scale_nearest_rgb(st.hd_canvas, 960, 540)[:, :, [2, 1, 0]]
                         rgb = np.ascontiguousarray(rgb)
+                    else:
+                        rgb = st.hd_canvas[:, :, [2, 1, 0]]
+                        if w != OUT_W or h != OUT_H:
+                            rgb = scale_nearest_rgb(rgb, OUT_W, OUT_H)
+                        else:
+                            rgb = np.ascontiguousarray(rgb)
                     with st.lock:
                         st.frame_rgb = rgb
                         st.rx_frames += 1
@@ -198,7 +220,7 @@ def receiver_loop(host: str, port: int, st: RecorderState):
 
                 elif kind in (KIND_ANALOG_I420, KIND_ANALOG_NV12):
                     st.analog_vid_rgb = yuv420_to_rgb(payload, w, h, kind == KIND_ANALOG_NV12)
-                    comp = composite_analog(st.analog_vid_rgb, st.osd_canvas, st.osd_vis)
+                    comp = (preview_analog if st.preview else composite_analog)(st.analog_vid_rgb, st.osd_canvas, st.osd_vis)
                     with st.lock:
                         st.frame_rgb = comp
                         st.rx_frames += 1
@@ -212,7 +234,7 @@ def receiver_loop(host: str, port: int, st: RecorderState):
                         st.osd_canvas = np.zeros((h, w, 4), dtype=np.uint8)
                     apply_spans_bgra(st.osd_canvas, payload, bool(flags & 1))
                     st.osd_vis = True
-                    comp = composite_analog(st.analog_vid_rgb, st.osd_canvas, True)
+                    comp = (preview_analog if st.preview else composite_analog)(st.analog_vid_rgb, st.osd_canvas, True)
                     with st.lock:
                         st.frame_rgb = comp
                         st.rx_frames += 1
@@ -223,7 +245,7 @@ def receiver_loop(host: str, port: int, st: RecorderState):
 
                 elif kind == KIND_OSD_HIDE:
                     st.osd_vis = False
-                    comp = composite_analog(st.analog_vid_rgb, None, False)
+                    comp = (preview_analog if st.preview else composite_analog)(st.analog_vid_rgb, None, False)
                     with st.lock:
                         st.frame_rgb = comp
                         st.rx_frames += 1

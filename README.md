@@ -41,9 +41,13 @@
 
 ---
 
+## Windows portable streaming
+
+Download [BlakModPortable-Windows.zip](BlakModPortable-Windows.zip), extract the entire archive and run either `PC_a_gafas.bat` or `Gafas_a_PC.bat`. Python 3.10+ is required. The first run installs dependencies. See the [Spanish installation guide](GUIA_INSTALACION_ES.md).
+
 ## 🚀 Quick Installation / Szybka instalacja
 
-> **Compatibility notice:** The current v1.0.0-beta1 firmware package uses `rootfs.squashfs`, while the official fpvOS `2026.11.beta1` updater expects `rootfs.cpio.gz`. The goggles reject this package during verification. Do not install it on fpvOS `2026.11.beta1`; the firmware package must be rebuilt for that updater format.
+> **Installation troubleshooting:** See [Guía de instalación desde cero (español)](GUIA_INSTALACION_ES.md) for the `installation failed; inspect bank selection` error, device identification and verification. The original release package passed verification on our P1_GND running 2026.12.alpha11. Compatibility with other base versions is unverified.
 
 Full step-by-step guides with screenshots/commands & rollback instructions:
 - 🇵🇱 **Polska instrukcja instalacji:** [INSTALL_PL.md](INSTALL_PL.md)
